@@ -15,12 +15,14 @@ For example:
 
 ```console
 $ # As a parameter
-$ ./01/01-1.rb ./01/example.txt
+$ ./01/01.rb ./01/example.txt
 186276
+193050
 
 $ # As stdin
-$ ./01/01-1.rb < ./01/example.txt
+$ ./01/01.rb < ./01/example.txt
 186276
+193050
 ```
 
 None of Quinn's input files are committed to the repo, as per the rules.
