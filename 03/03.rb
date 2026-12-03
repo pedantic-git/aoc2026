@@ -69,5 +69,5 @@ class Forest < Grid
 end
 
 f = Forest.new(ARGF)
-# p f.squares
+p f.squares
 p f.rotated_squares
