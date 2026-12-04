@@ -16,7 +16,7 @@ class Barcode < Struct.new(:inst)
   end
 
   def matches?(pattern)
-    rep = pattern*(inst.length.to_f/pattern.length).ceil
+    rep = pattern*((inst.length/pattern.length)+1)
     regexp =~ rep
   end
 
