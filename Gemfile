@@ -7,3 +7,5 @@ source "https://rubygems.org"
 gem "colorize", "~> 1.1"
 
 gem "pry", "~> 0.16.1"
+
+gem "ruby-graphviz", "~> 1.2"
