@@ -11,14 +11,13 @@ class Locations
 
   def fold(loc)
     i = inst[loc]
-    case i[0]
+    case i[:cmd]
     when :at
-      [i[1], i[2]]
+      [i[:x], i[:y]]
     when :from
-      o = fold(i[1])
-      [o[0] + i[2], o[1] + i[3]]
+      fold(i[:orig]).then { [it[0] + i[:x], it[1] + i[:y]] }
     when :between
-      l,r = fold(i[1]), fold(i[2])
+      l,r = fold(i[:l]), fold(i[:r])
       [(l[0]+r[0])/2, (l[1]+r[1])/2]
     end
   end
@@ -29,16 +28,15 @@ class Locations
     /(\w+) is (.*)/ =~ line
     inst[$1] = case $2
     when /at (\d+),(\d+)/
-      [:at, $1.to_i,$2.to_i]
+      {cmd: :at, x: $1.to_i, y: $2.to_i}
     when /([-+]\d+),([-+]\d+) from (\w+)/
-      [:from, $3, $1.to_i, $2.to_i]
+      {cmd: :from, x: $1.to_i, y: $2.to_i, orig: $3}
     when /between (\w+) and (\w+)/
-      [:between, $1, $2]
+      {cmd: :between, l: $1, r: $2}
     else
       fail "Unknown: #{line}"
     end
   end
-  
 end
 
 l = Locations.new(ARGF)
