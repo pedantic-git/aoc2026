@@ -3,87 +3,90 @@
 require_relative '../grid'
 
 class Mainboard < Grid
-  PRETTY = {'|' => '│', '-' => '─', 'F' => '┌', '7' => '┐', 'L' => '└', 'J' => '┘', '#' => '☒', '.' => '·'}
 
-  BLOCK = [nil, '#'].to_set.freeze
-  NORTH = '.|F7'.chars.to_set.freeze
-  EAST  = '.-7J'.chars.to_set.freeze
-  SOUTH = '.|LJ'.chars.to_set.freeze
-  WEST  = '.-FL'.chars.to_set.freeze
+  PRICES = {
+    '|' => 2,
+    '-' => 3,
+    'F' => 5,
+    '7' => 7,
+    'L' => 11,
+    'J' => 13
+  }
+  
+  CONS = {
+    north: ['|', 'F', '7'],
+    east:  ['-', '7', 'J'],
+    south: ['|', 'L', 'J'],
+    west:  ['-', 'F', 'L'],
+  }
+
+  # Given a vector, returns a hash where each dir is:
+  # :con - connecting trace
+  # :obs - obstruction or edge of grid
+  # :dam - damaged trace
+  def look(v)
+    %i[north east south west].to_h do |d|
+      case self[v + directions[d]]
+      when '.'
+        [d, :dam]
+      when *CONS[d]
+        [d, :con]
+      else
+        [d, :obs]
+      end
+    end
+  end
+
+  # Given a vector, return the two directions a new trace can be dropped at,
+  # or nil if it can't
+  def droppable?(v)
+    return if self[v] != '.'
+    look(v).then do |l|
+      case l.values.sort
+      in [:con|:dam, :dam, :obs, :obs]
+        return l.keys.select {l[it] != :obs}
+      in [*, :con, :con, *]
+        return l.keys.select {l[it] == :con}
+      else
+        return
+      end
+    end
+  end
+
+  # Replace v with the droppable if it's allowed - return nil if not
+  def replace!(v)
+    droppable?(v)&.then do |dirs|
+      self[v] = case dirs
+      when [:north, :south]
+        '|'
+      when [:east, :west]
+        '-'
+      when [:east, :south]
+        'F'
+      when [:south, :west]
+        '7'
+      when [:north, :east]
+        'L'
+      when [:north, :west]
+        'J'
+      else
+        fail "WTF? #{dirs.inspect}"
+      end
+    end
+  end
+
+  def pass!
+    count {|coords,_| replace!(Vector[*coords])}
+  end
 
   def run!
     loop { break if pass!.zero? }
   end
 
-  # Iterate over the whole grid, filling what we can and returning how many
-  # cells we changed
-  def pass!
-    count {|coords,c| fill!(Vector[*coords]) if c == '.'}
-  end
-
-  # If the character at v can only be one thing, replace it with that thing
-  def fill!(v, debug=false)
-    p directions.values.map { at(v, it) } if debug
-    case directions.values.map { at(v, it) }
-    in [:con, :blk|:mys, :con, :blk|:mys]
-      '|'
-    in [:con, :blk, :blk|:mys, :blk]
-      '|'
-    in [:blk|:mys, :blk, :con, :blk]
-      '|'
-    in [:blk|:mys, :con, :blk|:mys, :con]
-      '-'
-    in [:blk, :con, :blk, :blk|:mys]
-      '-'
-    in [:blk, :blk|:mys, :blk, :con]
-      '-'
-    in [:blk|:mys, :con, :con, :blk|:mys]
-      'F'
-    in [:blk, :con|:mys, :con|:mys, :blk]
-      'F'
-    in [:blk|:mys, :blk|:mys, :con, :con]
-      '7'
-    in [:blk, :blk, :con|:mys, :con|:mys]
-      '7'
-    in [:con, :con, :blk|:mys, :blk|:mys]
-      'L'
-    in [:con|:mys, :con|:mys, :blk, :blk]
-      'L'
-    in [:con, :blk|:mys, :blk|:mys, :con]
-      'J'
-    in [:con|:mys, :blk, :blk, :con|:mys]
-      'J'
-    else
-      nil
-    end => found
-    found&.tap {self[v] = found}
-  end
-
-  # Given a vector and a move, determines if the vector at the move is 
-  # connectable in that direction - returns one of three values:
-  # :con - a known connection
-  # :blk - a blockage
-  # :mys - a damaged trace
-  OPEN_NORTH = '|F7'.chars.to_set.freeze
-  OPEN_EAST = '-7J'.chars.to_set.freeze
-  OPEN_SOUTH = '|LJ'.chars.to_set.freeze
-  OPEN_WEST = '-FL'.chars.to_set.freeze
-  def at(v, m)
-    return :mys if self[v+m] == '.'
-    case m
-    when directions[:north]
-      OPEN_NORTH.include? self[v+m]
-    when directions[:east]
-      OPEN_EAST.include? self[v+m]
-    when directions[:south]
-      OPEN_SOUTH.include? self[v+m]
-    when directions[:west]
-      OPEN_WEST.include? self[v+m]
-    end ? :con : :blk
-  end
-
-  def render(c,_,_)
-    PRETTY[c].colorize(color(_,c))
+  def price
+    sum do |coords,c|
+      (PRICES[c] || 0) * (1 + coords[0] + 1000*coords[1])
+    end
   end
 
   def color(_,c)
@@ -101,5 +104,5 @@ end
 
 m = Mainboard.new(ARGF)
 m.run!
-puts m.fill!(Vector[0,1], true)
 puts m
+puts m.price
