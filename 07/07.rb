@@ -7,6 +7,14 @@ class Locations
   def initialize(io)
     @inst = {}
     io.each { load it }
+    loop { break unless rollup! }
+  end
+
+  # Find one instruction that can be rolled up and return true.
+  # Return false if no such instruction can be found
+  def rollup!
+    inst.each {|k, i| return true if attempt_rollup!(k, i)}
+    return false
   end
 
   def fold(loc)
@@ -24,6 +32,29 @@ class Locations
 
   private
 
+  def attempt_rollup!(k, i)
+    return if i[:cmd] == :at # already found
+    # We know where orig is so we can roll this one up
+    if i[:cmd] == :from && inst.dig(i[:orig], :cmd) == :at
+      inst[k] = {
+        cmd: :at,
+        x: inst[i[:orig]][:x] + i[:x],
+        y: inst[i[:orig]][:y] + i[:y],
+      }
+      return true
+    end
+    # We know where l and r are so we can roll this one up
+    if i[:cmd] == :between && inst.dig(i[:l], :cmd) == :at && inst.dig(i[:r], :cmd) == :at
+      inst[k] = {
+        cmd: :at,
+        x: (inst[i[:l]][:x] + inst[i[:r]][:x]) / 2,
+        y: (inst[i[:l]][:y] + inst[i[:r]][:y]) / 2,
+      }
+      return true
+    end
+    return false
+  end
+
   def load(line)
     /(\w+) is (.*)/ =~ line
     inst[$1] = case $2
@@ -40,4 +71,5 @@ class Locations
 end
 
 l = Locations.new(ARGF)
-p l.fold("SHOVEL")
+p l.inst["SHOVEL"]
+p l.inst["X"]
