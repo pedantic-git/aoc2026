@@ -5,25 +5,30 @@ class Barcode < Struct.new(:inst)
   
   def initialize(*)
     super
-    inst.tr! '?', '.'
-    @regexp = Regexp.new("\\A#{inst}")
-  end
-
-  def try(n)
-    n.times.map do |p|
-      inst.chars.each_with_index.find {|c,i| c != '.' && (i % n == p)}&.first || 'x'
-    end.join
-  end
-
-  def matches?(pattern)
-    rep = pattern*((inst.length/pattern.length)+1)
-    regexp =~ rep
   end
 
   def min
-    (1..inst.length).find {|n| matches? try(n)}
+    1.upto(inst.length).find {|n| can?(n)}
   end
 
+  # Check if a barcode of length n is long enough
+  def can?(n)
+    0.upto(n-1).all? {|o| same?(n, o) }
+  end
+
+  # Check if every nth character at offset o is the same
+  def same?(n, o)
+    o.step(by: n, to: inst.length-1).filter_map {ch(it)}.uniq.count <= 1
+  end
+
+  # Get the char at i or nil if it's a ?
+  def ch(i)
+    inst[i].then { it == '?' ? nil : it }
+  end
+ 
 end
 
-p ARGF.sum { Barcode.new(it.chomp).min }
+lines = ARGF.map(&:chomp)
+
+p lines.sum { Barcode.new(it).min }
+p Barcode.new(lines.join).min
